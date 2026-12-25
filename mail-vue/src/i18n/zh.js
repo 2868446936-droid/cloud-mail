@@ -17,6 +17,8 @@ const zh = {
     accountsReceived: '接收过邮件',
     accountsNeverReceived: '未接收过邮件',
     accountGroupEmpty: '暂无此类邮箱',
+    otherMailboxDomain: '其他域名',
+    retryMailboxList: '重新加载邮箱列表',
     mailboxActions: '{email} 的操作',
     copyMailboxAddress: '复制完整邮箱地址',
     showAllMailboxMail: '查看全部邮箱邮件',

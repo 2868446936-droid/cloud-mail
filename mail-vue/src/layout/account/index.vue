@@ -7,82 +7,47 @@
                  @click="showBatchAdd = true">{{ $t('batchCreateAccounts') }}</el-button>
     </div>
     <el-scrollbar class="scrollbar" ref="scrollbarRef">
-      <div v-infinite-scroll="getAccountList" :infinite-scroll-distance="600" :infinite-scroll-immediate="false">
-        <section v-for="group in accountGroups" :key="group.key" class="account-group" :aria-label="$t(group.title)">
-          <h3 class="group-heading">
-            <button type="button" class="group-title" :aria-expanded="expandedGroups[group.key]"
-                    :aria-controls="`mailbox-group-${group.key}`"
-                    @click="expandedGroups[group.key] = !expandedGroups[group.key]">
-              <Icon icon="ion:chevron-down-outline" width="14" height="14" class="group-chevron"
-                    :class="{'is-collapsed': !expandedGroups[group.key]}" aria-hidden="true"/>
-              <span class="group-label">{{ $t(group.title) }}</span>
-              <span v-if="noLoading" class="group-count">{{ group.items.length }}</span>
+      <div :aria-busy="loading">
+        <MailboxDomain v-for="bucket in accountDomains" :key="bucket.domain"
+                       :bucket="bucket" :ready="ready" v-slot="{item}">
+          <div class="item" :class="itemBg(item.accountId)">
+            <button type="button" class="account-name" translate="no" :title="item.email" :aria-label="item.email"
+                    :aria-pressed="accountStore.currentAccountId === item.accountId" @click="changeAccount(item)">
+              {{ item.email.split('@')[0] }}
             </button>
-          </h3>
-          <div v-show="expandedGroups[group.key]" :id="`mailbox-group-${group.key}`">
-            <p v-if="!group.items.length && noLoading" class="group-empty">{{ $t('accountGroupEmpty') }}</p>
-            <div class="item" :class="itemBg(item.accountId)" v-for="item in group.items" :key="item.accountId">
-              <button type="button" class="account-name" :title="item.email" :aria-label="item.email"
-                      :aria-pressed="accountStore.currentAccountId === item.accountId" @click="changeAccount(item)">
-                {{ item.email.split('@')[0] }}
+            <button type="button" class="account-actions account-copy"
+                    :title="`${$t('copyMailboxAddress')}: ${item.email}`"
+                    :aria-label="`${$t('copyMailboxAddress')}: ${item.email}`"
+                    @click.stop="copyAccount(item.email)">
+              <Icon icon="ion:copy-outline" width="16" height="16" aria-hidden="true"/>
+            </button>
+            <el-dropdown trigger="click" placement="bottom-end" @click.stop>
+              <button type="button" class="account-actions" :class="{'is-active': isAllMailView(item)}"
+                      :title="$t('mailboxActions', {email: item.email})"
+                      :aria-label="$t('mailboxActions', {email: item.email})" @click.stop>
+                <Icon icon="ion:ellipsis-horizontal" width="18" height="18" aria-hidden="true"/>
               </button>
-              <button type="button" class="account-actions account-copy"
-                      :title="`${$t('copyMailboxAddress')}: ${item.email}`"
-                      :aria-label="`${$t('copyMailboxAddress')}: ${item.email}`"
-                      @click.stop="copyAccount(item.email)">
-                <Icon icon="ion:copy-outline" width="16" height="16" aria-hidden="true"/>
-              </button>
-              <el-dropdown trigger="click" placement="bottom-end" @click.stop>
-                <button type="button" class="account-actions" :class="{'is-active': isAllMailView(item)}"
-                        :title="$t('mailboxActions', {email: item.email})"
-                        :aria-label="$t('mailboxActions', {email: item.email})" @click.stop>
-                  <Icon icon="ion:ellipsis-horizontal" width="18" height="18" aria-hidden="true"/>
-                </button>
-                <template #dropdown>
-                  <el-dropdown-menu>
-                    <el-dropdown-item disabled>{{ item.email }}</el-dropdown-item>
-                    <el-dropdown-item @click="setAllReceive(item)">
-                      {{ isAllMailView(item) ? $t('showOnlyMailboxMail') : $t('showAllMailboxMail') }}
-                    </el-dropdown-item>
-                    <el-dropdown-item v-if="hasPerm('email:send')" @click="openSetName(item)">{{ $t('rename') }}</el-dropdown-item>
-                    <el-dropdown-item v-if="item.accountId !== userStore.user.account.accountId" @click="setAsTop(item)">{{ $t('pin') }}</el-dropdown-item>
-                    <el-dropdown-item v-if="item.accountId !== userStore.user.account.accountId && hasPerm('account:delete')"
-                                      @click="remove(item)">{{ $t('delete') }}
-                    </el-dropdown-item>
-                  </el-dropdown-menu>
-                </template>
-              </el-dropdown>
-            </div>
+              <template #dropdown>
+                <el-dropdown-menu>
+                  <el-dropdown-item disabled>{{ item.email }}</el-dropdown-item>
+                  <el-dropdown-item @click="setAllReceive(item)">
+                    {{ isAllMailView(item) ? $t('showOnlyMailboxMail') : $t('showAllMailboxMail') }}
+                  </el-dropdown-item>
+                  <el-dropdown-item v-if="hasPerm('email:send')" @click="openSetName(item)">{{ $t('rename') }}</el-dropdown-item>
+                  <el-dropdown-item v-if="item.accountId !== userStore.user.account.accountId" @click="setAsTop(item)">{{ $t('pin') }}</el-dropdown-item>
+                  <el-dropdown-item v-if="item.accountId !== userStore.user.account.accountId && hasPerm('account:delete')"
+                                    @click="remove(item)">{{ $t('delete') }}
+                  </el-dropdown-item>
+                </el-dropdown-menu>
+              </template>
+            </el-dropdown>
           </div>
-        </section>
-
-        <!-- Initial Loading Skeleton -->
-        <template v-if="loading">
-          <el-skeleton v-for="i in skeletonRows" :key="i" animated>
-            <template #template>
-              <div class="item skeleton-row"><el-skeleton-item variant="text" style="width: 70%; height: 14px"/></div>
-            </template>
-          </el-skeleton>
-        </template>
-
-        <!-- Follow Loading Skeleton -->
-        <template v-if="followLoading">
-          <el-skeleton animated>
-            <template #template>
-              <div class="item skeleton-row"><el-skeleton-item variant="text" style="width: 70%; height: 14px"/></div>
-            </template>
-          </el-skeleton>
-        </template>
-
-        <div class="load-more" v-if="!noLoading && !loading">
-          <el-button text size="small" :loading="followLoading" @click="getAccountList">{{ $t('loadMoreMailboxes') }}</el-button>
-        </div>
-
-        <div class="noLoading" v-if="noLoading && accounts.length > 0">
-          <div>{{ $t('noMoreData') }}</div>
+        </MailboxDomain>
+        <el-skeleton v-if="loading && !ready" :rows="3" animated class="skeleton-rows"/>
+        <div v-if="loadFailed" class="retry">
+          <el-button text size="small" @click="refresh">{{ $t('retryMailboxList') }}</el-button>
         </div>
       </div>
-
     </el-scrollbar>
     <BatchAccountDialog v-model="showBatchAdd" @settled="refreshAfterBatch" />
     <el-dialog v-model="showAdd" :title="$t('addAccount')">
@@ -139,7 +104,7 @@
 </template>
 <script setup>
 import {Icon} from "@iconify/vue";
-import {computed, nextTick, reactive, ref, watch} from "vue";
+import {computed, nextTick, onBeforeUnmount, reactive, ref, watch} from "vue";
 import {
   accountList,
   accountAdd,
@@ -147,7 +112,6 @@ import {
   accountSetName,
   accountSetAsTop
 } from "@/request/account.js";
-import {sleep} from "@/utils/time-utils.js"
 import {isEmail} from "@/utils/verify-utils.js";
 import {useSettingStore} from "@/store/setting.js";
 import {useAccountStore} from "@/store/account.js";
@@ -156,7 +120,8 @@ import {hasPerm} from "@/perm/perm.js"
 import {useI18n} from "vue-i18n";
 import {reloadTurnstileScript} from "@/utils/turnstile-script.js";
 import BatchAccountDialog from "@/components/BatchAccountDialog.vue";
-import {groupAccounts} from "@/utils/account-groups.js";
+import MailboxDomain from "./MailboxDomain.vue";
+import {groupAccountsByDomain} from "@/utils/account-groups.js";
 
 const {t} = useI18n();
 const userStore = useUserStore();
@@ -166,13 +131,15 @@ const showAdd = ref(false)
 const showBatchAdd = ref(false)
 const addLoading = ref(false);
 const domainList = computed(() => settingStore.domainList)
-const accounts = reactive([])
-const accountGroups = computed(() => groupAccounts(accounts, accountStore.receivedAccountIds))
-const expandedGroups = reactive({received: false, neverReceived: true})
-const noLoading = ref(false)
+const accounts = ref([])
+const accountDomains = computed(() =>
+  groupAccountsByDomain(accounts.value, domainList.value, accountStore.receivedAccountIds)
+)
+const ready = ref(false)
 const loading = ref(false)
-const followLoading = ref(false);
-const accountRefreshPending = ref(false);
+const loadFailed = ref(false)
+let refreshPending = false
+let disposed = false
 const verifyShow = ref(false)
 const setNameShow = ref(false)
 const setNameLoading = ref(false)
@@ -187,15 +154,11 @@ let verifyErrorCount = 0
 let turnstileRecoveryAttempted = false
 const turnstileContainer = ref(null)
 const turnstileContainerKey = ref(0)
-let first = true
 const addForm = reactive({
   email: '',
   suffix: settingStore.domainList[0]
 })
-let skeletonRows = 10
-const queryParams = {
-  size: 30
-}
+const accountPageSize = 30
 
 const mySelect = ref()
 
@@ -203,8 +166,11 @@ if (hasPerm('account:query')) {
   getAccountList()
 }
 
-watch(() => accountStore.changeUserAccountName, () => {
-  accounts[0].name = accountStore.changeUserAccountName
+onBeforeUnmount(() => { disposed = true })
+
+watch(() => accountStore.changeUserAccountName, name => {
+  const main = accounts.value.find(item => item.accountId === userStore.user.account.accountId)
+  if (main) main.name = name
 })
 
 watch(() => settingStore.domainList, (list) => {
@@ -258,12 +224,6 @@ window.onTurnstileError = (e) => {
 window.onTurnstileSuccess = (token) => {
   verifyToken = token;
 };
-
-function getSkeletonRows() {
-  if (accounts.length > 20) return skeletonRows = 20
-  if (accounts.length === 0) return skeletonRows = 1
-  skeletonRows = accounts.length
-}
 
 function setName() {
 
@@ -332,11 +292,11 @@ function remove(account) {
     type: 'warning'
   }).then(() => {
     accountDelete(account.accountId).then(() => {
-      const index = accounts.findIndex(item => item.accountId === account.accountId);
-      accounts.splice(index, 1);
-      if (accounts.length < queryParams.size) {
-        getAccountList()
+      accounts.value = accounts.value.filter(item => item.accountId !== account.accountId)
+      if (accountStore.currentAccountId === account.accountId) {
+        changeAccount(accounts.value[0] || null)
       }
+      if (loading.value) refreshPending = true
       ElMessage({
         message: t('delSuccessMsg'),
         type: 'success',
@@ -347,18 +307,7 @@ function remove(account) {
 }
 
 function refresh() {
-  if (loading.value || followLoading.value) {
-    accountRefreshPending.value = true
-    return
-  }
-  loading.value = false
-  followLoading.value = false
-  noLoading.value = false
-  queryParams.accountId = 0
-  queryParams.lastSort = null
-  getSkeletonRows();
-  scrollbarRef.value.setScrollTop(0)
-  accounts.splice(0, accounts.length)
+  scrollbarRef.value?.setScrollTop?.(0)
   getAccountList()
 }
 
@@ -367,15 +316,8 @@ function refreshAfterBatch() {
   userStore.refreshUserInfo()
 }
 
-watch([loading, followLoading], ([initialLoading, nextPageLoading]) => {
-  if (accountRefreshPending.value && !initialLoading && !nextPageLoading) {
-    accountRefreshPending.value = false
-    refresh()
-  }
-})
-
 watch(() => accountStore.listRefreshVersion, () => {
-  if (hasPerm('account:query')) refresh()
+  if (hasPerm('account:query')) getAccountList()
 })
 
 function changeAccount(account) {
@@ -421,50 +363,45 @@ async function copyAccount(account) {
   }
 }
 
-function getAccountList() {
-
-  if (loading.value || followLoading.value || noLoading.value) return;
-
-  if (accounts.length === 0) {
-    loading.value = true
-  } else {
-    followLoading.value = true
+async function getAccountList() {
+  if (loading.value) {
+    refreshPending = true
+    return
   }
+  loading.value = true
+  loadFailed.value = false
 
-  let start = Date.now();
-
-  const accountId = accounts.length > 0 ? accounts.at(-1).accountId : 0;
-  const lastSort = accounts.length > 0 ? accounts.at(-1).sort : null;
-
-  accountList(accountId, queryParams.size, lastSort).then(async list => {
-
-    let end = Date.now();
-    let duration = end - start;
-    if (duration < 300) {
-      await sleep(300 - duration)
+  try {
+    // A later domain may first appear several pages in. Use the API's raw
+    // (sort, accountId) cursor and publish one complete snapshot for all counts.
+    const snapshot = new Map()
+    let cursor
+    while (true) {
+      const page = await accountList(cursor?.accountId ?? 0, accountPageSize, cursor?.sort ?? null)
+      if (disposed || refreshPending) return
+      const previousSize = snapshot.size
+      for (const item of page) snapshot.set(item.accountId, item)
+      if (page.length < accountPageSize) break
+      if (snapshot.size === previousSize) throw new Error('Mailbox cursor did not advance')
+      cursor = page.at(-1)
     }
 
-    if (list.length < queryParams.size) {
-      noLoading.value = true
-    }
-    accounts.push(...list)
-
-    const selected = accounts.find(item => item.accountId === accountStore.currentAccountId)
+    accounts.value = [...snapshot.values()]
+    ready.value = true
+    const selected = accounts.value.find(item => item.accountId === accountStore.currentAccountId)
     if (selected) accountStore.currentAccount = selected
-    else if ((!accountStore.currentAccountId || noLoading.value) && accounts.length) changeAccount(accounts[0])
-    else if (noLoading.value && !accounts.length) {
-      accountStore.selectAccount(null)
+    else changeAccount(accounts.value[0] || null)
+  } catch {
+    // Keep the previous complete listing usable if the next page failed.
+    if (!disposed) loadFailed.value = true
+  } finally {
+    loading.value = false
+    if (refreshPending && !disposed) {
+      refreshPending = false
+      getAccountList()
     }
-
-    loading.value = false
-    followLoading.value = false
-    first = false
-  }).catch(() => {
-    loading.value = false
-    followLoading.value = false
-  })
+  }
 }
-
 
 function submit() {
 
@@ -607,21 +544,6 @@ path[fill="#ffdda1"] {
     @media (max-width: 767px) {
       height: calc(100% - 98px);
     }
-
-    .empty {
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      height: 100%;
-    }
-
-    .noLoading {
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      padding: 10px 0;
-      color: var(--secondary-text-color);
-    }
   }
 
   .btn {
@@ -629,72 +551,24 @@ path[fill="#ffdda1"] {
     margin-top: 15px;
   }
 
-  .group-heading {
-    margin: 0;
-  }
-
-  .group-title {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    width: 100%;
-    min-height: 34px;
-    padding: 6px 10px;
-    border: 0;
-    background: transparent;
-    text-align: left;
-    cursor: pointer;
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--el-text-color-regular);
-  }
-
-  .group-label {
-    flex: 1;
-  }
-
-  .group-chevron {
-    flex-shrink: 0;
-    transition: transform .15s;
-  }
-
-  .group-chevron.is-collapsed {
-    transform: rotate(-90deg);
-  }
-
-  .group-count {
-    color: var(--el-text-color-secondary);
-    font-weight: 400;
-  }
-
-  .group-empty {
-    padding: 4px 14px 14px;
-    color: var(--el-text-color-secondary);
-    font-size: 12px;
-  }
-
-  .account-group + .account-group {
-    border-top: 1px solid var(--el-border-color-lighter);
-  }
-
   .item {
     display: flex;
     align-items: center;
-    min-height: 32px;
-    margin: 2px 6px;
+    margin: 0 6px 0 20px;
+    scroll-margin-top: 36px;
     border-radius: 5px;
     color: var(--el-text-color-primary);
   }
 
-  .item:hover, .group-title:hover {
+  .item:hover {
     background-color: var(--el-fill-color-light);
   }
 
   .account-name {
     flex: 1;
     min-width: 0;
-    height: 32px;
-    padding: 5px 8px;
+    height: 28px;
+    padding: 3px 8px 3px 12px;
     border: 0;
     background: transparent;
     color: inherit;
@@ -722,21 +596,30 @@ path[fill="#ffdda1"] {
     cursor: pointer;
   }
 
+  @media (pointer: coarse) {
+    .account-name, .account-actions {
+      height: 36px;
+    }
+    .account-actions {
+      width: 34px;
+    }
+  }
+
   .account-actions:hover, .account-actions.is-active {
     color: var(--el-color-primary);
     background-color: var(--el-color-primary-light-9);
   }
 
-  .account-name:focus-visible, .account-actions:focus-visible, .group-title:focus-visible {
+  .account-name:focus-visible, .account-actions:focus-visible {
     outline: 2px solid var(--el-color-primary);
     outline-offset: -2px;
   }
 
-  .skeleton-row {
-    padding: 8px;
+  .skeleton-rows {
+    padding: 12px 16px;
   }
 
-  .load-more {
+  .retry {
     display: flex;
     justify-content: center;
     padding: 5px;
