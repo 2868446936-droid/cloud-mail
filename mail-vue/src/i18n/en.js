@@ -17,6 +17,8 @@ const en = {
     accountsReceived: 'Received email',
     accountsNeverReceived: 'Never received email',
     accountGroupEmpty: 'No mailboxes in this group',
+    otherMailboxDomain: 'Other domains',
+    retryMailboxList: 'Reload mailboxes',
     mailboxActions: 'Actions for {email}',
     copyMailboxAddress: 'Copy full email address',
     showAllMailboxMail: 'View mail from all mailboxes',
